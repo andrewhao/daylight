@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=600, initial-scale=1">
+    <meta http-equiv="refresh" content="60">
+    <title>Daylight</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', Helvetica, Arial, sans-serif;
+            background: #fff;
+            color: #000;
+            width: 600px;
+            padding: 24px 28px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
+        }
+        .header {
+            text-align: right;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 16px;
+        }
+        .time {
+            font-size: 64px;
+            font-weight: 700;
+            letter-spacing: -2px;
+            line-height: 1;
+        }
+        .date {
+            font-size: 18px;
+            font-weight: 300;
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .day-group {
+            margin-bottom: 16px;
+        }
+        .day-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #000;
+            margin-bottom: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #ccc;
+        }
+        .event {
+            display: flex;
+            align-items: baseline;
+            padding: 4px 0;
+            font-size: 15px;
+        }
+        .event-time {
+            width: 52px;
+            flex-shrink: 0;
+            font-weight: 600;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+        }
+        .event-allday {
+            width: 52px;
+            flex-shrink: 0;
+            font-weight: 400;
+            font-size: 11px;
+            color: #666;
+        }
+        .event-summary {
+            font-weight: 400;
+        }
+        .no-events {
+            font-size: 14px;
+            color: #999;
+            font-style: italic;
+            padding: 4px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="time">{{.Time}}</div>
+        <div class="date">{{.Date}}</div>
+    </div>
+    {{range .Days}}
+    <div class="day-group">
+        <div class="day-label">{{.Label}}</div>
+        {{if .Events}}
+            {{range .Events}}
+            <div class="event">
+                {{if .AllDay}}
+                    <span class="event-allday">all day</span>
+                {{else}}
+                    <span class="event-time">{{.TimeStr}}</span>
+                {{end}}
+                <span class="event-summary">{{.Summary}}</span>
+            </div>
+            {{end}}
+        {{else}}
+            <div class="no-events">No events</div>
+        {{end}}
+    </div>
+    {{end}}
+</body>
+</html>
