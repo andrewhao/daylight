@@ -1,0 +1,19 @@
+# Binaries
+daylight
+*.exe
+
+# Google credentials
+credentials.json
+service-account.json
+
+# Environment
+.env
+.envrc
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
