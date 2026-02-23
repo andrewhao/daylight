@@ -3,7 +3,9 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestDisplayRouteRejectsNoToken(t *testing.T) {
@@ -40,4 +42,37 @@ func TestDisplayRouteSetsSecurityHeaders(t *testing.T) {
 	if w.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("expected no-store header, got %q", w.Header().Get("Cache-Control"))
 	}
+}
+
+func TestDisplayRouteRendersHTML(t *testing.T) {
+	// Use today's date so the event falls within the 7-day render window
+	today := time.Now().Format("2006-01-02")
+	fetcher := &mockFetcher{
+		events: []CalendarEvent{
+			{Summary: "Test Event", Start: today + "T14:00:00", End: today + "T15:00:00"},
+		},
+	}
+	handler := newMux("test-token", fetcher)
+	req := httptest.NewRequest("GET", "/display/test-token", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	body := w.Body.String()
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200, got %d", w.Code)
+	}
+	if !strings.Contains(body, "Test Event") {
+		t.Error("expected 'Test Event' in rendered HTML")
+	}
+	if !strings.Contains(body, "Daylight") {
+		t.Error("expected 'Daylight' in page title")
+	}
+}
+
+type mockFetcher struct {
+	events []CalendarEvent
+}
+
+func (m *mockFetcher) FetchEvents() ([]CalendarEvent, error) {
+	return m.events, nil
 }

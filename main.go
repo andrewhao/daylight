@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 )
 
 type calendarFetcher interface {
@@ -31,8 +32,21 @@ func newMux(token string, fetcher calendarFetcher) http.Handler {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		fmt.Fprint(w, "<html><body>Daylight</body></html>")
+
+		var events []CalendarEvent
+		if fetcher != nil {
+			var err error
+			events, err = fetcher.FetchEvents()
+			if err != nil {
+				log.Printf("error fetching events: %v", err)
+			}
+		}
+
+		now := time.Now()
+		if err := renderDisplay(w, now, events); err != nil {
+			log.Printf("error rendering display: %v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		}
 	})
 
 	return mux
@@ -49,7 +63,32 @@ func main() {
 		log.Fatal("DAYLIGHT_TOKEN environment variable is required")
 	}
 
-	handler := newMux(token, nil)
+	calendarID := os.Getenv("GOOGLE_CALENDAR_ID")
+	if calendarID == "" {
+		log.Fatal("GOOGLE_CALENDAR_ID environment variable is required")
+	}
+
+	credJSON := []byte(os.Getenv("GOOGLE_CREDENTIALS_JSON"))
+	if len(credJSON) == 0 {
+		log.Fatal("GOOGLE_CREDENTIALS_JSON environment variable is required")
+	}
+
+	tzName := os.Getenv("TZ")
+	if tzName == "" {
+		tzName = "America/Los_Angeles"
+	}
+	loc, err := time.LoadLocation(tzName)
+	if err != nil {
+		log.Fatalf("invalid timezone %s: %v", tzName, err)
+	}
+
+	gcal, err := newGoogleCalendarFetcher(credJSON, calendarID, loc)
+	if err != nil {
+		log.Fatalf("creating calendar fetcher: %v", err)
+	}
+
+	fetcher := newCachedFetcher(gcal, 5*time.Minute)
+	handler := newMux(token, fetcher)
 
 	log.Printf("Daylight starting on :%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, handler))
