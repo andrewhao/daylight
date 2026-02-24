@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"log"
 	"net/http"
@@ -19,7 +20,7 @@ type CalendarEvent struct {
 	AllDay  bool
 }
 
-func newMux(token string, fetcher calendarFetcher) http.Handler {
+func newMux(token string, fetcher calendarFetcher, loc *time.Location) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -29,10 +30,6 @@ func newMux(token string, fetcher calendarFetcher) http.Handler {
 
 	displayPath := "/display/" + token
 	mux.HandleFunc(displayPath, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-
 		var events []CalendarEvent
 		if fetcher != nil {
 			var err error
@@ -42,11 +39,19 @@ func newMux(token string, fetcher calendarFetcher) http.Handler {
 			}
 		}
 
-		now := time.Now()
-		if err := renderDisplay(w, now, events); err != nil {
+		now := time.Now().In(loc)
+
+		var buf bytes.Buffer
+		if err := renderDisplay(&buf, now, events); err != nil {
 			log.Printf("error rendering display: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
 		}
+
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(buf.Bytes())
 	})
 
 	return mux
@@ -88,7 +93,7 @@ func main() {
 	}
 
 	fetcher := newCachedFetcher(gcal, 5*time.Minute)
-	handler := newMux(token, fetcher)
+	handler := newMux(token, fetcher, loc)
 
 	log.Printf("Daylight starting on :%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, handler))

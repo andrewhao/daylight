@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"google.golang.org/api/calendar/v3"
@@ -66,33 +67,6 @@ func parseEventsResponse(events *calendar.Events) []CalendarEvent {
 	return result
 }
 
-func parseCalendarResponse(response map[string]interface{}) ([]CalendarEvent, error) {
-	items, ok := response["items"].([]map[string]interface{})
-	if !ok {
-		return nil, fmt.Errorf("invalid items field")
-	}
-
-	var events []CalendarEvent
-	for _, item := range items {
-		ev := CalendarEvent{
-			Summary: item["summary"].(string),
-		}
-		start := item["start"].(map[string]string)
-		end := item["end"].(map[string]string)
-
-		if date, ok := start["date"]; ok {
-			ev.AllDay = true
-			ev.Start = date
-			ev.End = end["date"]
-		} else {
-			ev.Start = start["dateTime"]
-			ev.End = end["dateTime"]
-		}
-		events = append(events, ev)
-	}
-	return events, nil
-}
-
 func calendarTimeRange(now time.Time) (string, string) {
 	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	endOfRange := startOfDay.AddDate(0, 0, 8).Add(-time.Second)
@@ -102,6 +76,7 @@ func calendarTimeRange(now time.Time) (string, string) {
 
 // Cache wrapper to avoid hitting Google API on every page refresh
 type cachedFetcher struct {
+	mu        sync.Mutex
 	inner     calendarFetcher
 	events    []CalendarEvent
 	lastFetch time.Time
@@ -116,6 +91,9 @@ func newCachedFetcher(inner calendarFetcher, ttl time.Duration) *cachedFetcher {
 }
 
 func (c *cachedFetcher) FetchEvents() ([]CalendarEvent, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if time.Since(c.lastFetch) < c.cacheTTL && c.events != nil {
 		return c.events, nil
 	}

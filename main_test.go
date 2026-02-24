@@ -9,7 +9,7 @@ import (
 )
 
 func TestDisplayRouteRejectsNoToken(t *testing.T) {
-	handler := newMux("test-secret-token", nil)
+	handler := newMux("test-secret-token", nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/wrong-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -20,7 +20,7 @@ func TestDisplayRouteRejectsNoToken(t *testing.T) {
 }
 
 func TestDisplayRouteAcceptsValidToken(t *testing.T) {
-	handler := newMux("test-secret-token", nil)
+	handler := newMux("test-secret-token", nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/test-secret-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -31,7 +31,7 @@ func TestDisplayRouteAcceptsValidToken(t *testing.T) {
 }
 
 func TestDisplayRouteSetsSecurityHeaders(t *testing.T) {
-	handler := newMux("test-secret-token", nil)
+	handler := newMux("test-secret-token", nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/test-secret-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -52,7 +52,7 @@ func TestDisplayRouteRendersHTML(t *testing.T) {
 			{Summary: "Test Event", Start: today + "T14:00:00", End: today + "T15:00:00"},
 		},
 	}
-	handler := newMux("test-token", fetcher)
+	handler := newMux("test-token", fetcher, time.Local)
 	req := httptest.NewRequest("GET", "/display/test-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)

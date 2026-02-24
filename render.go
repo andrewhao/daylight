@@ -2,7 +2,6 @@ package main
 
 import (
 	"embed"
-	"fmt"
 	"html/template"
 	"io"
 	"sort"
@@ -60,6 +59,15 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 		}
 	}
 
+	// Pre-compute the year/month/day for each of the 7 days to avoid
+	// DST-fragile hours/24 arithmetic.
+	type ymd struct{ y int; m time.Month; d int }
+	dayYMD := make([]ymd, 7)
+	for i := 0; i < 7; i++ {
+		day := today.AddDate(0, 0, i)
+		dayYMD[i] = ymd{day.Year(), day.Month(), day.Day()}
+	}
+
 	for _, ev := range events {
 		var evTime time.Time
 		var err error
@@ -73,9 +81,15 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 			continue
 		}
 
-		evDay := time.Date(evTime.Year(), evTime.Month(), evTime.Day(), 0, 0, 0, 0, now.Location())
-		dayIndex := int(evDay.Sub(today).Hours() / 24)
-		if dayIndex < 0 || dayIndex >= 7 {
+		evY, evM, evD := evTime.Year(), evTime.Month(), evTime.Day()
+		dayIndex := -1
+		for i, d := range dayYMD {
+			if evY == d.y && evM == d.m && evD == d.d {
+				dayIndex = i
+				break
+			}
+		}
+		if dayIndex < 0 {
 			continue
 		}
 
@@ -100,16 +114,4 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 	}
 
 	return days
-}
-
-func formatDayLabel(day time.Time, today time.Time) string {
-	diff := int(day.Sub(today).Hours() / 24)
-	switch diff {
-	case 0:
-		return "TODAY"
-	case 1:
-		return "TOMORROW"
-	default:
-		return fmt.Sprintf("%s %s %d", day.Format("MON"), day.Format("JAN"), day.Day())
-	}
 }
