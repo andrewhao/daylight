@@ -1,0 +1,7 @@
+.git
+.env
+.envrc
+credentials.json
+service-account.json
+*.md
+docs/
