@@ -42,7 +42,7 @@ func newMux(token string, fetcher calendarFetcher, loc *time.Location) http.Hand
 		now := time.Now().In(loc)
 
 		var buf bytes.Buffer
-		if err := renderDisplay(&buf, now, events); err != nil {
+		if err := renderDisplay(&buf, now, events, nil); err != nil {
 			log.Printf("error rendering display: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return

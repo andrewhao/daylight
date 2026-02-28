@@ -14,9 +14,22 @@ var templateFS embed.FS
 var displayTemplate = template.Must(template.ParseFS(templateFS, "templates/display.html"))
 
 type displayData struct {
-	Time string
-	Date string
-	Days []dayGroup
+	Time    string
+	Date    string
+	Days    []dayGroup
+	Weather *weatherDisplayData // nil if weather unavailable
+}
+
+type weatherDisplayData struct {
+	TempF     int
+	Condition string
+	Forecast  []weatherHourDisplay
+}
+
+type weatherHourDisplay struct {
+	Hour      string // "11a", "12p", etc
+	TempF     int
+	Condition string
 }
 
 type dayGroup struct {
@@ -30,7 +43,7 @@ type displayEvent struct {
 	AllDay  bool
 }
 
-func renderDisplay(w io.Writer, now time.Time, events []CalendarEvent) error {
+func renderDisplay(w io.Writer, now time.Time, events []CalendarEvent, weather *WeatherData) error {
 	data := displayData{
 		Time: now.Format("15:04"),
 		Date: now.Format("Mon Jan 2"),
@@ -39,6 +52,22 @@ func renderDisplay(w io.Writer, now time.Time, events []CalendarEvent) error {
 	// Group events by day for 7 days
 	grouped := groupEventsByDay(now, events)
 	data.Days = grouped
+
+	// Convert WeatherData to weatherDisplayData for the template
+	if weather != nil {
+		wd := &weatherDisplayData{
+			TempF:     weather.Current.TempF,
+			Condition: weather.Current.Condition,
+		}
+		for _, h := range weather.HourlyForecast {
+			wd.Forecast = append(wd.Forecast, weatherHourDisplay{
+				Hour:      h.Hour,
+				TempF:     h.TempF,
+				Condition: h.Condition,
+			})
+		}
+		data.Weather = wd
+	}
 
 	return displayTemplate.Execute(w, data)
 }

@@ -22,73 +22,150 @@
             line-height: 1.4;
             -webkit-font-smoothing: antialiased;
         }
+
+        /* --- Header with weather sidebar --- */
         .header {
-            text-align: right;
+            display: flex;
             margin-bottom: 20px;
             border-bottom: 2px solid #000;
             padding-bottom: 16px;
         }
+        .weather {
+            flex-shrink: 0;
+            width: 160px;
+            padding-right: 20px;
+            border-right: 1px solid #ccc;
+        }
+        .weather-now {
+            margin-bottom: 12px;
+        }
+        .weather-temp {
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: -1px;
+            line-height: 1;
+        }
+        .weather-condition {
+            font-size: 15px;
+            font-weight: 400;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #444;
+            margin-top: 4px;
+        }
+        .weather-forecast {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .weather-hour {
+            display: flex;
+            align-items: baseline;
+            font-size: 14px;
+            gap: 8px;
+        }
+        .weather-hour-time {
+            width: 38px;
+            font-weight: 400;
+            color: #666;
+        }
+        .weather-hour-temp {
+            width: 32px;
+            font-weight: 600;
+            text-align: right;
+        }
+        .weather-hour-cond {
+            font-weight: 300;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .clock {
+            flex: 1;
+            text-align: right;
+        }
         .time {
-            font-size: 64px;
+            font-size: 112px;
             font-weight: 700;
             letter-spacing: -2px;
             line-height: 1;
         }
         .date {
-            font-size: 18px;
+            font-size: 20px;
             font-weight: 300;
             margin-top: 4px;
             text-transform: uppercase;
             letter-spacing: 1px;
         }
+
+        /* --- Calendar --- */
         .day-group {
-            margin-bottom: 16px;
+            margin-bottom: 14px;
         }
         .day-label {
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 2px;
             color: #000;
-            margin-bottom: 6px;
-            padding-bottom: 4px;
+            margin-bottom: 5px;
+            padding-bottom: 3px;
             border-bottom: 1px solid #ccc;
         }
         .event {
             display: flex;
             align-items: baseline;
-            padding: 4px 0;
-            font-size: 15px;
+            padding: 3px 0;
+            font-size: 17px;
         }
         .event-time {
             width: 52px;
             flex-shrink: 0;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 15px;
             font-variant-numeric: tabular-nums;
         }
         .event-allday {
             width: 52px;
             flex-shrink: 0;
             font-weight: 400;
-            font-size: 11px;
+            font-size: 13px;
             color: #666;
         }
         .event-summary {
             font-weight: 400;
         }
         .no-events {
-            font-size: 14px;
+            font-size: 15px;
             color: #999;
             font-style: italic;
-            padding: 4px 0;
+            padding: 3px 0;
         }
     </style>
 </head>
 <body>
     <div class="header">
-        <div class="time">{{.Time}}</div>
-        <div class="date">{{.Date}}</div>
+        {{if .Weather}}
+        <div class="weather">
+            <div class="weather-now">
+                <div class="weather-temp">{{.Weather.TempF}}&deg;</div>
+                <div class="weather-condition">{{.Weather.Condition}}</div>
+            </div>
+            <div class="weather-forecast">
+                {{range .Weather.Forecast}}
+                <div class="weather-hour">
+                    <span class="weather-hour-time">{{.Hour}}</span>
+                    <span class="weather-hour-temp">{{.TempF}}&deg;</span>
+                    <span class="weather-hour-cond">{{.Condition}}</span>
+                </div>
+                {{end}}
+            </div>
+        </div>
+        {{end}}
+        <div class="clock">
+            <div class="time">{{.Time}}</div>
+            <div class="date">{{.Date}}</div>
+        </div>
     </div>
     {{range .Days}}
     <div class="day-group">
