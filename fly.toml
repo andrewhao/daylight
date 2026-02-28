@@ -12,3 +12,5 @@ primary_region = "sjc"
 
 [env]
   TZ = "America/Los_Angeles"
+  # WEATHER_LAT = "37.7749"
+  # WEATHER_LON = "-122.4194"

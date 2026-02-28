@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -20,7 +21,7 @@ type CalendarEvent struct {
 	AllDay  bool
 }
 
-func newMux(token string, fetcher calendarFetcher, loc *time.Location) http.Handler {
+func newMux(token string, fetcher calendarFetcher, weather weatherFetcher, loc *time.Location) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -39,10 +40,19 @@ func newMux(token string, fetcher calendarFetcher, loc *time.Location) http.Hand
 			}
 		}
 
+		var weatherData *WeatherData
+		if weather != nil {
+			var err error
+			weatherData, err = weather.FetchWeather()
+			if err != nil {
+				log.Printf("error fetching weather: %v", err)
+			}
+		}
+
 		now := time.Now().In(loc)
 
 		var buf bytes.Buffer
-		if err := renderDisplay(&buf, now, events, nil); err != nil {
+		if err := renderDisplay(&buf, now, events, weatherData); err != nil {
 			log.Printf("error rendering display: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
@@ -93,7 +103,25 @@ func main() {
 	}
 
 	fetcher := newCachedFetcher(gcal, 5*time.Minute)
-	handler := newMux(token, fetcher, loc)
+
+	var weather weatherFetcher
+	weatherLat := os.Getenv("WEATHER_LAT")
+	weatherLon := os.Getenv("WEATHER_LON")
+	if weatherLat != "" && weatherLon != "" {
+		lat, err := strconv.ParseFloat(weatherLat, 64)
+		if err != nil {
+			log.Fatalf("invalid WEATHER_LAT %q: %v", weatherLat, err)
+		}
+		lon, err := strconv.ParseFloat(weatherLon, 64)
+		if err != nil {
+			log.Fatalf("invalid WEATHER_LON %q: %v", weatherLon, err)
+		}
+		omf := &openMeteoFetcher{lat: lat, lon: lon, location: loc}
+		weather = newCachedWeatherFetcher(omf, 15*time.Minute)
+		log.Printf("Weather enabled: lat=%f lon=%f", lat, lon)
+	}
+
+	handler := newMux(token, fetcher, weather, loc)
 
 	log.Printf("Daylight starting on :%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, handler))

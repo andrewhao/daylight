@@ -9,7 +9,7 @@ import (
 )
 
 func TestDisplayRouteRejectsNoToken(t *testing.T) {
-	handler := newMux("test-secret-token", nil, time.Local)
+	handler := newMux("test-secret-token", nil, nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/wrong-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -20,7 +20,7 @@ func TestDisplayRouteRejectsNoToken(t *testing.T) {
 }
 
 func TestDisplayRouteAcceptsValidToken(t *testing.T) {
-	handler := newMux("test-secret-token", nil, time.Local)
+	handler := newMux("test-secret-token", nil, nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/test-secret-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -31,7 +31,7 @@ func TestDisplayRouteAcceptsValidToken(t *testing.T) {
 }
 
 func TestDisplayRouteSetsSecurityHeaders(t *testing.T) {
-	handler := newMux("test-secret-token", nil, time.Local)
+	handler := newMux("test-secret-token", nil, nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/test-secret-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -52,7 +52,7 @@ func TestDisplayRouteRendersHTML(t *testing.T) {
 			{Summary: "Test Event", Start: today + "T14:00:00", End: today + "T15:00:00"},
 		},
 	}
-	handler := newMux("test-token", fetcher, time.Local)
+	handler := newMux("test-token", fetcher, nil, time.Local)
 	req := httptest.NewRequest("GET", "/display/test-token", nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
@@ -69,6 +69,39 @@ func TestDisplayRouteRendersHTML(t *testing.T) {
 	}
 }
 
+func TestDisplayRouteRendersWeather(t *testing.T) {
+	weather := &mockWeatherFetcher{
+		data: &WeatherData{
+			Current: CurrentWeather{
+				TempF:     72,
+				Condition: "Sunny",
+			},
+			HourlyForecast: []HourlyWeather{
+				{Hour: "12p", TempF: 74, Condition: "Sunny"},
+				{Hour: "1p", TempF: 76, Condition: "Partly Cloudy"},
+			},
+		},
+	}
+	handler := newMux("test-token", nil, weather, time.Local)
+	req := httptest.NewRequest("GET", "/display/test-token", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	body := w.Body.String()
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200, got %d", w.Code)
+	}
+	if !strings.Contains(body, "72") {
+		t.Error("expected current temperature '72' in rendered HTML")
+	}
+	if !strings.Contains(body, "Sunny") {
+		t.Error("expected condition 'Sunny' in rendered HTML")
+	}
+	if !strings.Contains(body, "Partly Cloudy") {
+		t.Error("expected forecast condition 'Partly Cloudy' in rendered HTML")
+	}
+}
+
 type mockFetcher struct {
 	events []CalendarEvent
 }
@@ -76,3 +109,4 @@ type mockFetcher struct {
 func (m *mockFetcher) FetchEvents() ([]CalendarEvent, error) {
 	return m.events, nil
 }
+
