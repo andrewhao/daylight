@@ -195,6 +195,47 @@ func TestRenderDisplayWithRFC3339Timestamps(t *testing.T) {
 	}
 }
 
+func TestRenderDisplayConvertsTimezone(t *testing.T) {
+	// User is in Pacific (UTC-7), event created in Eastern (UTC-4)
+	pacific, _ := time.LoadLocation("America/Los_Angeles")
+	now := time.Date(2026, 6, 21, 10, 0, 0, 0, pacific)
+
+	events := []CalendarEvent{
+		// 14:00 Eastern = 11:00 Pacific
+		{Summary: "East Coast Meeting", Start: "2026-06-21T14:00:00-04:00", End: "2026-06-21T15:00:00-04:00"},
+		// 23:00 UTC on Jun 21 = 16:00 Pacific on Jun 21 (same day, different time)
+		{Summary: "UTC Event", Start: "2026-06-21T23:00:00Z", End: "2026-06-22T00:00:00Z"},
+	}
+
+	var buf bytes.Buffer
+	err := renderDisplay(&buf, now, events, nil)
+	if err != nil {
+		t.Fatalf("render error: %v", err)
+	}
+
+	html := buf.String()
+
+	// Eastern 14:00 should display as Pacific 11:00
+	if !strings.Contains(html, "11:00") {
+		t.Error("expected Eastern 14:00 to display as Pacific 11:00")
+	}
+	if strings.Contains(html, "14:00") {
+		t.Error("should NOT show Eastern time 14:00 — should be converted to Pacific")
+	}
+
+	// UTC 23:00 on Jun 21 should display as Pacific 16:00 on Jun 21
+	if !strings.Contains(html, "16:00") {
+		t.Error("expected UTC 23:00 to display as Pacific 16:00")
+	}
+
+	if !strings.Contains(html, "East Coast Meeting") {
+		t.Error("expected 'East Coast Meeting' in output")
+	}
+	if !strings.Contains(html, "UTC Event") {
+		t.Error("expected 'UTC Event' in output")
+	}
+}
+
 func TestRenderDisplayWithoutWeather(t *testing.T) {
 	now := time.Date(2026, 6, 21, 10, 42, 0, 0, time.Local)
 	events := []CalendarEvent{

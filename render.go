@@ -124,6 +124,12 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 			continue
 		}
 
+		// Convert to user's local timezone so times display correctly
+		// and events bucket into the right day
+		if !ev.AllDay {
+			evTime = evTime.In(now.Location())
+		}
+
 		evY, evM, evD := evTime.Year(), evTime.Month(), evTime.Day()
 		dayIndex := -1
 		for i, d := range dayYMD {
