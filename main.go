@@ -31,12 +31,16 @@ func newMux(token string, fetcher calendarFetcher, weather weatherFetcher, loc *
 
 	displayPath := "/display/" + token
 	mux.HandleFunc(displayPath, func(w http.ResponseWriter, r *http.Request) {
+		log.Printf("[display] request from %s", r.RemoteAddr)
+
 		var events []CalendarEvent
 		if fetcher != nil {
 			var err error
 			events, err = fetcher.FetchEvents()
 			if err != nil {
-				log.Printf("error fetching events: %v", err)
+				log.Printf("[calendar] error fetching events: %v", err)
+			} else {
+				log.Printf("[calendar] fetched %d events", len(events))
 			}
 		}
 
@@ -45,15 +49,19 @@ func newMux(token string, fetcher calendarFetcher, weather weatherFetcher, loc *
 			var err error
 			weatherData, err = weather.FetchWeather()
 			if err != nil {
-				log.Printf("error fetching weather: %v", err)
+				log.Printf("[weather] error fetching weather: %v", err)
+			} else {
+				log.Printf("[weather] current: %d°F %s, %d hourly forecasts",
+					weatherData.Current.TempF, weatherData.Current.Condition, len(weatherData.HourlyForecast))
 			}
 		}
 
 		now := time.Now().In(loc)
+		log.Printf("[display] rendering at %s (%s)", now.Format("2006-01-02 15:04:05"), now.Location())
 
 		var buf bytes.Buffer
 		if err := renderDisplay(&buf, now, events, weatherData); err != nil {
-			log.Printf("error rendering display: %v", err)
+			log.Printf("[render] error rendering display: %v", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
@@ -62,6 +70,7 @@ func newMux(token string, fetcher calendarFetcher, weather weatherFetcher, loc *
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(buf.Bytes())
+		log.Printf("[display] served %d bytes", buf.Len())
 	})
 
 	return mux

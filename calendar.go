@@ -34,6 +34,8 @@ func (f *googleCalendarFetcher) FetchEvents() ([]CalendarEvent, error) {
 	now := time.Now().In(f.location)
 	timeMin, timeMax := calendarTimeRange(now)
 
+	log.Printf("[calendar] querying Google Calendar %s, range %s to %s", f.calendarID, timeMin, timeMax)
+
 	events, err := f.service.Events.List(f.calendarID).
 		ShowDeleted(false).
 		SingleEvents(true).
@@ -43,6 +45,15 @@ func (f *googleCalendarFetcher) FetchEvents() ([]CalendarEvent, error) {
 		Do()
 	if err != nil {
 		return nil, fmt.Errorf("fetching events: %w", err)
+	}
+
+	log.Printf("[calendar] Google API returned %d events", len(events.Items))
+	for i, item := range events.Items {
+		if item.Start.Date != "" {
+			log.Printf("[calendar]   [%d] all-day: %q start=%s", i, item.Summary, item.Start.Date)
+		} else {
+			log.Printf("[calendar]   [%d] timed: %q start=%s", i, item.Summary, item.Start.DateTime)
+		}
 	}
 
 	return parseEventsResponse(events), nil
@@ -95,9 +106,11 @@ func (c *cachedFetcher) FetchEvents() ([]CalendarEvent, error) {
 	defer c.mu.Unlock()
 
 	if time.Since(c.lastFetch) < c.cacheTTL && c.events != nil {
+		log.Printf("[calendar] serving %d cached events (age: %s)", len(c.events), time.Since(c.lastFetch).Round(time.Second))
 		return c.events, nil
 	}
 
+	log.Printf("[calendar] cache miss, fetching fresh events")
 	events, err := c.inner.FetchEvents()
 	if err != nil {
 		// Return stale cache on error

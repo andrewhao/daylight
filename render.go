@@ -4,6 +4,7 @@ import (
 	"embed"
 	"html/template"
 	"io"
+	"log"
 	"sort"
 	"time"
 )
@@ -69,6 +70,12 @@ func renderDisplay(w io.Writer, now time.Time, events []CalendarEvent, weather *
 		data.Weather = wd
 	}
 
+	totalEvents := 0
+	for _, d := range data.Days {
+		totalEvents += len(d.Events)
+	}
+	log.Printf("[render] rendering %d events across 7 days, weather=%v", totalEvents, data.Weather != nil)
+
 	return displayTemplate.Execute(w, data)
 }
 
@@ -112,6 +119,7 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 			}
 		}
 		if err != nil {
+			log.Printf("[render] skipping event %q: failed to parse start %q: %v", ev.Summary, ev.Start, err)
 			continue
 		}
 
@@ -124,6 +132,7 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 			}
 		}
 		if dayIndex < 0 {
+			log.Printf("[render] skipping event %q: date %d-%02d-%02d outside 7-day window", ev.Summary, evY, evM, evD)
 			continue
 		}
 
