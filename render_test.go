@@ -72,6 +72,14 @@ func TestRenderDisplayGroupsByDay(t *testing.T) {
 	if !strings.Contains(html, "TOMORROW") {
 		t.Error("expected 'TOMORROW' section header")
 	}
+	// June 23, 2026 is a Tuesday — verify correct weekday, not literal "MON"
+	if !strings.Contains(html, "TUE JUN 23") {
+		t.Errorf("expected 'TUE JUN 23' for day 2, got something else")
+	}
+	// Verify no literal "MON JAN" (the Go format bug)
+	if strings.Contains(html, "MON JAN") {
+		t.Error("found literal 'MON JAN' — day format is broken, should use strings.ToUpper(day.Format(...))")
+	}
 }
 
 func TestRenderDisplayAllDayEvents(t *testing.T) {

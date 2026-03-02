@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -91,7 +92,7 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 		case 1:
 			days[i].Label = "TOMORROW"
 		default:
-			days[i].Label = day.Format("MON JAN 2")
+			days[i].Label = strings.ToUpper(day.Format("Mon Jan 2"))
 		}
 	}
 
