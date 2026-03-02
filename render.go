@@ -104,7 +104,12 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 		if ev.AllDay {
 			evTime, err = time.Parse("2006-01-02", ev.Start)
 		} else {
-			evTime, err = time.ParseInLocation("2006-01-02T15:04:05", ev.Start, now.Location())
+			// Google Calendar returns RFC3339 with timezone offset (e.g. "2026-06-21T09:00:00-07:00")
+			evTime, err = time.Parse(time.RFC3339, ev.Start)
+			if err != nil {
+				// Fall back to bare format without timezone offset
+				evTime, err = time.ParseInLocation("2006-01-02T15:04:05", ev.Start, now.Location())
+			}
 		}
 		if err != nil {
 			continue

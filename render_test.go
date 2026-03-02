@@ -164,6 +164,29 @@ func TestRenderDisplayWithWeather(t *testing.T) {
 	}
 }
 
+func TestRenderDisplayWithRFC3339Timestamps(t *testing.T) {
+	now := time.Date(2026, 6, 21, 10, 0, 0, 0, time.Local)
+	events := []CalendarEvent{
+		{Summary: "RFC3339 Event", Start: "2026-06-21T09:00:00-07:00", End: "2026-06-21T10:00:00-07:00"},
+		{Summary: "Tomorrow RFC3339", Start: "2026-06-22T14:00:00-07:00", End: "2026-06-22T15:00:00-07:00"},
+	}
+
+	var buf bytes.Buffer
+	err := renderDisplay(&buf, now, events, nil)
+	if err != nil {
+		t.Fatalf("render error: %v", err)
+	}
+
+	html := buf.String()
+
+	if !strings.Contains(html, "RFC3339 Event") {
+		t.Error("expected 'RFC3339 Event' in output — timed events with timezone offset are being dropped")
+	}
+	if !strings.Contains(html, "Tomorrow RFC3339") {
+		t.Error("expected 'Tomorrow RFC3339' in output")
+	}
+}
+
 func TestRenderDisplayWithoutWeather(t *testing.T) {
 	now := time.Date(2026, 6, 21, 10, 42, 0, 0, time.Local)
 	events := []CalendarEvent{
