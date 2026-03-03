@@ -12,21 +12,21 @@ import (
 )
 
 type googleCalendarFetcher struct {
-	service    *calendar.Service
-	calendarID string
-	location   *time.Location
+	service     *calendar.Service
+	calendarIDs []string
+	location    *time.Location
 }
 
-func newGoogleCalendarFetcher(credentialsJSON []byte, calendarID string, location *time.Location) (*googleCalendarFetcher, error) {
+func newGoogleCalendarFetcher(credentialsJSON []byte, calendarIDs []string, location *time.Location) (*googleCalendarFetcher, error) {
 	ctx := context.Background()
 	srv, err := calendar.NewService(ctx, option.WithCredentialsJSON(credentialsJSON))
 	if err != nil {
 		return nil, fmt.Errorf("creating calendar service: %w", err)
 	}
 	return &googleCalendarFetcher{
-		service:    srv,
-		calendarID: calendarID,
-		location:   location,
+		service:     srv,
+		calendarIDs: calendarIDs,
+		location:    location,
 	}, nil
 }
 
@@ -34,29 +34,42 @@ func (f *googleCalendarFetcher) FetchEvents() ([]CalendarEvent, error) {
 	now := time.Now().In(f.location)
 	timeMin, timeMax := calendarTimeRange(now)
 
-	log.Printf("[calendar] querying Google Calendar %s, range %s to %s", f.calendarID, timeMin, timeMax)
+	var allEvents []CalendarEvent
+	var lastErr error
 
-	events, err := f.service.Events.List(f.calendarID).
-		ShowDeleted(false).
-		SingleEvents(true).
-		TimeMin(timeMin).
-		TimeMax(timeMax).
-		OrderBy("startTime").
-		Do()
-	if err != nil {
-		return nil, fmt.Errorf("fetching events: %w", err)
-	}
+	for _, calendarID := range f.calendarIDs {
+		log.Printf("[calendar] querying Google Calendar %s, range %s to %s", calendarID, timeMin, timeMax)
 
-	log.Printf("[calendar] Google API returned %d events", len(events.Items))
-	for i, item := range events.Items {
-		if item.Start.Date != "" {
-			log.Printf("[calendar]   [%d] all-day: %q start=%s", i, item.Summary, item.Start.Date)
-		} else {
-			log.Printf("[calendar]   [%d] timed: %q start=%s", i, item.Summary, item.Start.DateTime)
+		events, err := f.service.Events.List(calendarID).
+			ShowDeleted(false).
+			SingleEvents(true).
+			TimeMin(timeMin).
+			TimeMax(timeMax).
+			OrderBy("startTime").
+			Do()
+		if err != nil {
+			log.Printf("[calendar] error fetching calendar %s: %v", calendarID, err)
+			lastErr = err
+			continue
 		}
+
+		log.Printf("[calendar] Google API returned %d events from %s", len(events.Items), calendarID)
+		for i, item := range events.Items {
+			if item.Start.Date != "" {
+				log.Printf("[calendar]   [%d] all-day: %q start=%s", i, item.Summary, item.Start.Date)
+			} else {
+				log.Printf("[calendar]   [%d] timed: %q start=%s", i, item.Summary, item.Start.DateTime)
+			}
+		}
+
+		allEvents = append(allEvents, parseEventsResponse(events)...)
 	}
 
-	return parseEventsResponse(events), nil
+	if len(allEvents) == 0 && lastErr != nil {
+		return nil, fmt.Errorf("fetching events: %w", lastErr)
+	}
+
+	return allEvents, nil
 }
 
 func parseEventsResponse(events *calendar.Events) []CalendarEvent {
