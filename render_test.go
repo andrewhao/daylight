@@ -15,16 +15,16 @@ func TestRenderDisplay(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, nil)
+	err := renderDisplay(&buf, now, events, nil, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
 
 	html := buf.String()
 
-	// Check time is rendered
-	if !strings.Contains(html, "10:42") {
-		t.Error("expected time 10:42 in output")
+	// Check time is rendered in 12-hour format
+	if !strings.Contains(html, "10:42am") {
+		t.Error("expected time 10:42am in output")
 	}
 
 	// Check date is rendered (June 21, 2026 is a Sunday)
@@ -59,7 +59,7 @@ func TestRenderDisplayGroupsByDay(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, nil)
+	err := renderDisplay(&buf, now, events, nil, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestRenderDisplayAllDayEvents(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, nil)
+	err := renderDisplay(&buf, now, events, nil, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
@@ -112,14 +112,14 @@ func TestRenderDisplayWithWeather(t *testing.T) {
 			Condition: "Partly Cloudy",
 		},
 		HourlyForecast: []HourlyWeather{
-			{Hour: "11a", TempF: 64, Condition: "Cloudy"},
-			{Hour: "12p", TempF: 66, Condition: "Sunny"},
-			{Hour: "1p", TempF: 68, Condition: "Sunny"},
+			{Hour: "Morn", TempF: 64, Condition: "Cloudy"},
+			{Hour: "Aftn", TempF: 68, Condition: "Clear"},
+			{Hour: "Eve", TempF: 58, Condition: "Clear"},
 		},
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, weather)
+	err := renderDisplay(&buf, now, events, weather, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
@@ -136,24 +136,24 @@ func TestRenderDisplayWithWeather(t *testing.T) {
 		t.Error("expected condition 'Partly Cloudy' in output")
 	}
 
-	// Hourly forecast hours and temps appear
-	if !strings.Contains(html, "11a") {
-		t.Error("expected hourly forecast hour '11a' in output")
+	// Period forecast labels and temps appear
+	if !strings.Contains(html, "Morn") {
+		t.Error("expected forecast period 'Morn' in output")
 	}
 	if !strings.Contains(html, "64") {
-		t.Error("expected hourly forecast temp 64 in output")
+		t.Error("expected forecast temp 64 in output")
 	}
-	if !strings.Contains(html, "12p") {
-		t.Error("expected hourly forecast hour '12p' in output")
-	}
-	if !strings.Contains(html, "66") {
-		t.Error("expected hourly forecast temp 66 in output")
-	}
-	if !strings.Contains(html, "1p") {
-		t.Error("expected hourly forecast hour '1p' in output")
+	if !strings.Contains(html, "Aftn") {
+		t.Error("expected forecast period 'Aftn' in output")
 	}
 	if !strings.Contains(html, "68") {
-		t.Error("expected hourly forecast temp 68 in output")
+		t.Error("expected forecast temp 68 in output")
+	}
+	if !strings.Contains(html, "Eve") {
+		t.Error("expected forecast period 'Eve' in output")
+	}
+	if !strings.Contains(html, "58") {
+		t.Error("expected forecast temp 58 in output")
 	}
 
 	// Weather section should have the weather sidebar class
@@ -161,9 +161,9 @@ func TestRenderDisplayWithWeather(t *testing.T) {
 		t.Error("expected 'weather' CSS class in output")
 	}
 
-	// Clock should still render
-	if !strings.Contains(html, "10:42") {
-		t.Error("expected time 10:42 in output")
+	// Clock should still render in 12-hour format
+	if !strings.Contains(html, "10:42am") {
+		t.Error("expected time 10:42am in output")
 	}
 
 	// Events should still render
@@ -180,7 +180,7 @@ func TestRenderDisplayWithRFC3339Timestamps(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, nil)
+	err := renderDisplay(&buf, now, events, nil, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
@@ -208,24 +208,24 @@ func TestRenderDisplayConvertsTimezone(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, nil)
+	err := renderDisplay(&buf, now, events, nil, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
 
 	html := buf.String()
 
-	// Eastern 14:00 should display as Pacific 11:00
-	if !strings.Contains(html, "11:00") {
-		t.Error("expected Eastern 14:00 to display as Pacific 11:00")
+	// Eastern 14:00 should display as Pacific 11:00am
+	if !strings.Contains(html, "11:00am") {
+		t.Error("expected Eastern 14:00 to display as Pacific 11:00am")
 	}
-	if strings.Contains(html, "14:00") {
-		t.Error("should NOT show Eastern time 14:00 — should be converted to Pacific")
+	if strings.Contains(html, "2:00pm") {
+		t.Error("should NOT show Eastern time 2:00pm — should be converted to Pacific 11:00am")
 	}
 
-	// UTC 23:00 on Jun 21 should display as Pacific 16:00 on Jun 21
-	if !strings.Contains(html, "16:00") {
-		t.Error("expected UTC 23:00 to display as Pacific 16:00")
+	// UTC 23:00 on Jun 21 should display as Pacific 4:00pm on Jun 21
+	if !strings.Contains(html, "4:00pm") {
+		t.Error("expected UTC 23:00 to display as Pacific 4:00pm")
 	}
 
 	if !strings.Contains(html, "East Coast Meeting") {
@@ -243,7 +243,7 @@ func TestRenderDisplayWithoutWeather(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	err := renderDisplay(&buf, now, events, nil)
+	err := renderDisplay(&buf, now, events, nil, "")
 	if err != nil {
 		t.Fatalf("render error: %v", err)
 	}
@@ -251,8 +251,8 @@ func TestRenderDisplayWithoutWeather(t *testing.T) {
 	html := buf.String()
 
 	// Page should still render without weather
-	if !strings.Contains(html, "10:42") {
-		t.Error("expected time 10:42 in output")
+	if !strings.Contains(html, "10:42am") {
+		t.Error("expected time 10:42am in output")
 	}
 	if !strings.Contains(html, "Pediatrician") {
 		t.Error("expected event 'Pediatrician' in output")
@@ -264,5 +264,73 @@ func TestRenderDisplayWithoutWeather(t *testing.T) {
 	}
 	if strings.Contains(html, `<div class="weather-now">`) {
 		t.Error("expected no weather-now section when weather is nil")
+	}
+}
+
+func TestRenderDisplaySortsEventsChronologically(t *testing.T) {
+	now := time.Date(2026, 6, 21, 8, 0, 0, 0, time.Local)
+	events := []CalendarEvent{
+		{Summary: "Late Morning", Start: "2026-06-21T10:00:00", End: "2026-06-21T11:00:00"},
+		{Summary: "Early Morning", Start: "2026-06-21T09:00:00", End: "2026-06-21T10:00:00"},
+		{Summary: "Afternoon", Start: "2026-06-21T14:00:00", End: "2026-06-21T15:00:00"},
+	}
+
+	var buf bytes.Buffer
+	err := renderDisplay(&buf, now, events, nil, "")
+	if err != nil {
+		t.Fatalf("render error: %v", err)
+	}
+
+	html := buf.String()
+
+	// With 12h format, "9:00am" must come before "10:00am" which must come before "2:00pm"
+	earlyIdx := strings.Index(html, "Early Morning")
+	lateIdx := strings.Index(html, "Late Morning")
+	afternoonIdx := strings.Index(html, "Afternoon")
+
+	if earlyIdx < 0 || lateIdx < 0 || afternoonIdx < 0 {
+		t.Fatal("expected all three events in output")
+	}
+	if earlyIdx > lateIdx {
+		t.Error("9:00am event should appear before 10:00am event")
+	}
+	if lateIdx > afternoonIdx {
+		t.Error("10:00am event should appear before 2:00pm event")
+	}
+}
+
+func TestRenderDisplayLandscapeMode(t *testing.T) {
+	now := time.Date(2026, 6, 21, 10, 42, 0, 0, time.Local)
+	events := []CalendarEvent{
+		{Summary: "Pediatrician", Start: "2026-06-21T09:00:00", End: "2026-06-21T10:00:00"},
+	}
+
+	var buf bytes.Buffer
+	err := renderDisplay(&buf, now, events, nil, "landscape")
+	if err != nil {
+		t.Fatalf("render error: %v", err)
+	}
+
+	html := buf.String()
+	if !strings.Contains(html, `class="landscape"`) {
+		t.Error("expected class=\"landscape\" on body when orientation=landscape")
+	}
+}
+
+func TestRenderDisplayPortraitByDefault(t *testing.T) {
+	now := time.Date(2026, 6, 21, 10, 42, 0, 0, time.Local)
+	events := []CalendarEvent{
+		{Summary: "Pediatrician", Start: "2026-06-21T09:00:00", End: "2026-06-21T10:00:00"},
+	}
+
+	var buf bytes.Buffer
+	err := renderDisplay(&buf, now, events, nil, "")
+	if err != nil {
+		t.Fatalf("render error: %v", err)
+	}
+
+	html := buf.String()
+	if strings.Contains(html, `class="landscape"`) {
+		t.Error("expected no landscape class on body when orientation is empty")
 	}
 }

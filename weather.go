@@ -89,9 +89,31 @@ func parseOpenMeteoResponse(body []byte, now time.Time) (*WeatherData, error) {
 	}
 
 	currentHour := now.Hour()
+	data.HourlyForecast = summarizePeriods(resp.Hourly.Time, resp.Hourly.Temperature2m, resp.Hourly.WeatherCode, currentHour)
 
-	for i, timeStr := range resp.Hourly.Time {
-		if i >= len(resp.Hourly.Temperature2m) || i >= len(resp.Hourly.WeatherCode) {
+	return data, nil
+}
+
+// summarizePeriods groups hourly weather data into Morning/Afternoon/Evening periods.
+// Periods fully in the past (all hours < currentHour) are omitted.
+func summarizePeriods(times []string, temps []float64, codes []int, currentHour int) []HourlyWeather {
+	type period struct {
+		label    string
+		startHr  int
+		endHr    int // inclusive
+		highTemp float64
+		maxCode  int
+		hasData  bool
+	}
+
+	periods := []period{
+		{label: "Morn", startHr: 6, endHr: 11},
+		{label: "Aftn", startHr: 12, endHr: 16},
+		{label: "Eve", startHr: 17, endHr: 21},
+	}
+
+	for i, timeStr := range times {
+		if i >= len(temps) || i >= len(codes) {
 			break
 		}
 
@@ -105,14 +127,32 @@ func parseOpenMeteoResponse(body []byte, now time.Time) (*WeatherData, error) {
 			continue
 		}
 
-		data.HourlyForecast = append(data.HourlyForecast, HourlyWeather{
-			Hour:      formatHourCompact(hour),
-			TempF:     int(math.Round(resp.Hourly.Temperature2m[i])),
-			Condition: weatherCodeToCondition(resp.Hourly.WeatherCode[i]),
-		})
+		for j := range periods {
+			if hour >= periods[j].startHr && hour <= periods[j].endHr {
+				if !periods[j].hasData || temps[i] > periods[j].highTemp {
+					periods[j].highTemp = temps[i]
+				}
+				if !periods[j].hasData || codes[i] > periods[j].maxCode {
+					periods[j].maxCode = codes[i]
+				}
+				periods[j].hasData = true
+				break
+			}
+		}
 	}
 
-	return data, nil
+	var result []HourlyWeather
+	for _, p := range periods {
+		if !p.hasData {
+			continue
+		}
+		result = append(result, HourlyWeather{
+			Hour:      p.label,
+			TempF:     int(math.Round(p.highTemp)),
+			Condition: weatherCodeToCondition(p.maxCode),
+		})
+	}
+	return result
 }
 
 // formatHourCompact formats a 24-hour value as compact AM/PM, e.g. "11a", "12p", "1p".

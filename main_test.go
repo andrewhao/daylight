@@ -102,6 +102,27 @@ func TestDisplayRouteRendersWeather(t *testing.T) {
 	}
 }
 
+func TestDisplayRouteLandscapeQueryParam(t *testing.T) {
+	today := time.Now().Format("2006-01-02")
+	fetcher := &mockFetcher{
+		events: []CalendarEvent{
+			{Summary: "Test Event", Start: today + "T14:00:00", End: today + "T15:00:00"},
+		},
+	}
+	handler := newMux("test-token", fetcher, nil, time.Local)
+	req := httptest.NewRequest("GET", "/display/test-token?orientation=landscape", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	body := w.Body.String()
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200, got %d", w.Code)
+	}
+	if !strings.Contains(body, `class="landscape"`) {
+		t.Error("expected class=\"landscape\" on body when ?orientation=landscape")
+	}
+}
+
 type mockFetcher struct {
 	events []CalendarEvent
 }

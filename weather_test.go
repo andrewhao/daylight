@@ -96,54 +96,175 @@ func TestParseOpenMeteoResponse(t *testing.T) {
 		t.Errorf("current condition: got %q, want %q", data.Current.Condition, "Partly Cloudy")
 	}
 
-	// Verify hourly forecast: should include hours from 14:00 (current hour) to 23:00
-	// That is hours at indices 14..23 = 10 entries
-	expectedHours := 10
-	if len(data.HourlyForecast) != expectedHours {
-		t.Fatalf("hourly forecast count: got %d, want %d", len(data.HourlyForecast), expectedHours)
+	// At 14:30, Morning (6-11) is fully past.
+	// Expect 2 period summaries: Aftn (hours 14-16) and Eve (hours 17-21)
+	if len(data.HourlyForecast) != 2 {
+		t.Fatalf("hourly forecast count: got %d, want 2", len(data.HourlyForecast))
 	}
 
-	// Check first entry: 2p (14:00)
-	if data.HourlyForecast[0].Hour != "2p" {
-		t.Errorf("first hour: got %q, want %q", data.HourlyForecast[0].Hour, "2p")
+	// Afternoon: hours 14-16, temps [64.5, 63.0, 61.2], codes [2, 1, 0]
+	// High temp = 65 (round(64.5)), worst code = 2 (Partly Cloudy)
+	if data.HourlyForecast[0].Hour != "Aftn" {
+		t.Errorf("first period: got %q, want %q", data.HourlyForecast[0].Hour, "Aftn")
 	}
 	if data.HourlyForecast[0].TempF != 65 {
-		t.Errorf("first hour temp: got %d, want 65", data.HourlyForecast[0].TempF)
+		t.Errorf("afternoon high temp: got %d, want 65", data.HourlyForecast[0].TempF)
 	}
 	if data.HourlyForecast[0].Condition != "Partly Cloudy" {
-		t.Errorf("first hour condition: got %q, want %q", data.HourlyForecast[0].Condition, "Partly Cloudy")
+		t.Errorf("afternoon condition: got %q, want %q", data.HourlyForecast[0].Condition, "Partly Cloudy")
 	}
 
-	// Check 3p entry (index 1): hour 15
-	if data.HourlyForecast[1].Hour != "3p" {
-		t.Errorf("second hour: got %q, want %q", data.HourlyForecast[1].Hour, "3p")
+	// Evening: hours 17-21, temps [58.9, 56.5, 55.0, 54.1, 53.2], codes [0, 0, 0, 0, 0]
+	// High temp = 59 (round(58.9)), worst code = 0 (Clear)
+	if data.HourlyForecast[1].Hour != "Eve" {
+		t.Errorf("second period: got %q, want %q", data.HourlyForecast[1].Hour, "Eve")
 	}
-	if data.HourlyForecast[1].TempF != 63 {
-		t.Errorf("second hour temp: got %d, want 63", data.HourlyForecast[1].TempF)
+	if data.HourlyForecast[1].TempF != 59 {
+		t.Errorf("evening high temp: got %d, want 59", data.HourlyForecast[1].TempF)
 	}
+	if data.HourlyForecast[1].Condition != "Clear" {
+		t.Errorf("evening condition: got %q, want %q", data.HourlyForecast[1].Condition, "Clear")
+	}
+}
 
-	// Check last entry: 11p (23:00)
-	last := data.HourlyForecast[len(data.HourlyForecast)-1]
-	if last.Hour != "11p" {
-		t.Errorf("last hour: got %q, want %q", last.Hour, "11p")
-	}
-	if last.TempF != 52 {
-		t.Errorf("last hour temp: got %d, want 52", last.TempF)
-	}
-
-	// Check 12p (noon) is not included since it's before 14:00
-	for _, h := range data.HourlyForecast {
-		if h.Hour == "12p" {
-			t.Error("12p should not be in forecast (before current hour)")
+func TestSummarizePeriods(t *testing.T) {
+	t.Run("all periods available early morning", func(t *testing.T) {
+		// At 6am, all three periods should be present
+		hourlyTimes := []string{
+			"2026-02-21T06:00", "2026-02-21T07:00", "2026-02-21T08:00",
+			"2026-02-21T09:00", "2026-02-21T10:00", "2026-02-21T11:00",
+			"2026-02-21T12:00", "2026-02-21T13:00", "2026-02-21T14:00",
+			"2026-02-21T15:00", "2026-02-21T16:00",
+			"2026-02-21T17:00", "2026-02-21T18:00", "2026-02-21T19:00",
+			"2026-02-21T20:00", "2026-02-21T21:00",
 		}
-	}
-
-	// Check midnight format: 12a should not be present (it's hour 0, before current)
-	for _, h := range data.HourlyForecast {
-		if h.Hour == "12a" {
-			t.Error("12a should not be in forecast (before current hour)")
+		temps := []float64{
+			52.0, 54.3, 57.1, 59.8, 61.5, 63.2, // morning: high=63.2
+			64.8, 65.1, 64.5, 63.0, 61.2, // afternoon: high=65.1
+			58.9, 56.5, 55.0, 54.1, 53.2, // evening: high=58.9
 		}
-	}
+		codes := []int{
+			1, 2, 2, 2, 3, 3, // morning: worst=3 (Cloudy)
+			61, 61, 2, 1, 0, // afternoon: worst=61 (Rain)
+			0, 0, 0, 0, 0, // evening: worst=0 (Clear)
+		}
+
+		result := summarizePeriods(hourlyTimes, temps, codes, 6)
+		if len(result) != 3 {
+			t.Fatalf("expected 3 periods, got %d", len(result))
+		}
+
+		// Morning
+		if result[0].Hour != "Morn" {
+			t.Errorf("first period: got %q, want %q", result[0].Hour, "Morn")
+		}
+		if result[0].TempF != 63 {
+			t.Errorf("morning high temp: got %d, want 63", result[0].TempF)
+		}
+		if result[0].Condition != "Cloudy" {
+			t.Errorf("morning condition: got %q, want %q", result[0].Condition, "Cloudy")
+		}
+
+		// Afternoon
+		if result[1].Hour != "Aftn" {
+			t.Errorf("second period: got %q, want %q", result[1].Hour, "Aftn")
+		}
+		if result[1].TempF != 65 {
+			t.Errorf("afternoon high temp: got %d, want 65", result[1].TempF)
+		}
+		if result[1].Condition != "Rain" {
+			t.Errorf("afternoon condition: got %q, want %q", result[1].Condition, "Rain")
+		}
+
+		// Evening
+		if result[2].Hour != "Eve" {
+			t.Errorf("third period: got %q, want %q", result[2].Hour, "Eve")
+		}
+		if result[2].TempF != 59 {
+			t.Errorf("evening high temp: got %d, want 59", result[2].TempF)
+		}
+		if result[2].Condition != "Clear" {
+			t.Errorf("evening condition: got %q, want %q", result[2].Condition, "Clear")
+		}
+	})
+
+	t.Run("morning past skipped", func(t *testing.T) {
+		// At 14:00, morning is fully past — only Aftn and Eve
+		hourlyTimes := []string{
+			"2026-02-21T06:00", "2026-02-21T07:00", "2026-02-21T08:00",
+			"2026-02-21T09:00", "2026-02-21T10:00", "2026-02-21T11:00",
+			"2026-02-21T12:00", "2026-02-21T13:00", "2026-02-21T14:00",
+			"2026-02-21T15:00", "2026-02-21T16:00",
+			"2026-02-21T17:00", "2026-02-21T18:00", "2026-02-21T19:00",
+			"2026-02-21T20:00", "2026-02-21T21:00",
+		}
+		temps := []float64{
+			52.0, 54.3, 57.1, 59.8, 61.5, 63.2,
+			64.8, 65.1, 64.5, 63.0, 61.2,
+			58.9, 56.5, 55.0, 54.1, 53.2,
+		}
+		codes := []int{
+			1, 2, 2, 2, 3, 3,
+			61, 61, 2, 1, 0,
+			0, 0, 0, 0, 0,
+		}
+
+		result := summarizePeriods(hourlyTimes, temps, codes, 14)
+		if len(result) != 2 {
+			t.Fatalf("expected 2 periods, got %d", len(result))
+		}
+		if result[0].Hour != "Aftn" {
+			t.Errorf("first period: got %q, want %q", result[0].Hour, "Aftn")
+		}
+		if result[1].Hour != "Eve" {
+			t.Errorf("second period: got %q, want %q", result[1].Hour, "Eve")
+		}
+	})
+
+	t.Run("evening only", func(t *testing.T) {
+		// At 19:00, only evening hours 19-21 remain
+		hourlyTimes := []string{
+			"2026-02-21T17:00", "2026-02-21T18:00", "2026-02-21T19:00",
+			"2026-02-21T20:00", "2026-02-21T21:00",
+		}
+		temps := []float64{58.9, 56.5, 55.0, 54.1, 53.2}
+		codes := []int{0, 0, 2, 0, 0}
+
+		result := summarizePeriods(hourlyTimes, temps, codes, 19)
+		if len(result) != 1 {
+			t.Fatalf("expected 1 period, got %d", len(result))
+		}
+		if result[0].Hour != "Eve" {
+			t.Errorf("period: got %q, want %q", result[0].Hour, "Eve")
+		}
+		if result[0].TempF != 55 {
+			t.Errorf("evening high temp: got %d, want 55", result[0].TempF)
+		}
+		if result[0].Condition != "Partly Cloudy" {
+			t.Errorf("evening condition: got %q, want %q", result[0].Condition, "Partly Cloudy")
+		}
+	})
+
+	t.Run("past all periods", func(t *testing.T) {
+		// At 22:00, all periods are past
+		hourlyTimes := []string{
+			"2026-02-21T22:00", "2026-02-21T23:00",
+		}
+		temps := []float64{50.0, 49.0}
+		codes := []int{0, 0}
+
+		result := summarizePeriods(hourlyTimes, temps, codes, 22)
+		if len(result) != 0 {
+			t.Fatalf("expected 0 periods, got %d", len(result))
+		}
+	})
+
+	t.Run("empty data", func(t *testing.T) {
+		result := summarizePeriods(nil, nil, nil, 10)
+		if len(result) != 0 {
+			t.Fatalf("expected 0 periods, got %d", len(result))
+		}
+	})
 }
 
 func TestParseOpenMeteoResponseInvalidJSON(t *testing.T) {

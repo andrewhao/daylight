@@ -16,10 +16,11 @@ var templateFS embed.FS
 var displayTemplate = template.Must(template.ParseFS(templateFS, "templates/display.html"))
 
 type displayData struct {
-	Time    string
-	Date    string
-	Days    []dayGroup
-	Weather *weatherDisplayData // nil if weather unavailable
+	Time      string
+	Date      string
+	Days      []dayGroup
+	Weather   *weatherDisplayData // nil if weather unavailable
+	Landscape bool
 }
 
 type weatherDisplayData struct {
@@ -43,12 +44,14 @@ type displayEvent struct {
 	TimeStr string
 	Summary string
 	AllDay  bool
+	sortKey string // 24h format for correct chronological sorting
 }
 
-func renderDisplay(w io.Writer, now time.Time, events []CalendarEvent, weather *WeatherData) error {
+func renderDisplay(w io.Writer, now time.Time, events []CalendarEvent, weather *WeatherData, orientation string) error {
 	data := displayData{
-		Time: now.Format("15:04"),
-		Date: now.Format("Mon Jan 2"),
+		Time:      now.Format("3:04pm"),
+		Date:      now.Format("Mon Jan 2"),
+		Landscape: orientation == "landscape",
 	}
 
 	// Group events by day for 7 days
@@ -148,7 +151,8 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 			AllDay:  ev.AllDay,
 		}
 		if !ev.AllDay {
-			de.TimeStr = evTime.Format("15:04")
+			de.TimeStr = evTime.Format("3:04pm")
+			de.sortKey = evTime.Format("15:04")
 		}
 		days[dayIndex].Events = append(days[dayIndex].Events, de)
 	}
@@ -159,7 +163,7 @@ func groupEventsByDay(now time.Time, events []CalendarEvent) []dayGroup {
 			if days[i].Events[a].AllDay != days[i].Events[b].AllDay {
 				return days[i].Events[a].AllDay
 			}
-			return days[i].Events[a].TimeStr < days[i].Events[b].TimeStr
+			return days[i].Events[a].sortKey < days[i].Events[b].sortKey
 		})
 	}
 
