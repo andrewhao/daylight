@@ -5,8 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="60">
     <title>Daylight</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -14,7 +12,7 @@
             box-sizing: border-box;
         }
         body {
-            font-family: 'Inter', Helvetica, Arial, sans-serif;
+            font-family: Helvetica, Arial, sans-serif;
             background: #fff;
             color: #000;
             width: 100%;
@@ -32,7 +30,7 @@
         }
         .weather {
             float: left;
-            width: 160px;
+            width: 220px;
             padding-right: 20px;
             border-right: 1px solid #ccc;
         }
@@ -40,13 +38,13 @@
             margin-bottom: 12px;
         }
         .weather-temp {
-            font-size: 48px;
+            font-size: 72px;
             font-weight: 700;
             letter-spacing: -1px;
             line-height: 1;
         }
         .weather-condition {
-            font-size: 15px;
+            font-size: 22px;
             font-weight: 400;
             text-transform: uppercase;
             letter-spacing: 1px;
@@ -54,25 +52,25 @@
             margin-top: 4px;
         }
         .weather-hour {
-            font-size: 14px;
-            margin-bottom: 3px;
+            font-size: 22px;
+            margin-bottom: 4px;
         }
         .weather-hour-time {
             display: inline-block;
-            width: 32px;
+            width: 44px;
             font-weight: 400;
             color: #666;
         }
         .weather-hour-temp {
             display: inline-block;
-            width: 36px;
+            width: 48px;
             font-weight: 600;
             text-align: right;
         }
         .weather-hour-cond {
             font-weight: 300;
             color: #666;
-            font-size: 13px;
+            font-size: 20px;
             margin-left: 6px;
         }
 
@@ -87,7 +85,7 @@
             line-height: 1;
         }
         .date {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: 300;
             margin-top: 4px;
             text-transform: uppercase;
@@ -96,47 +94,95 @@
 
         /* --- Calendar: inline-block layout for Kindle compat --- */
         .day-group {
-            margin-bottom: 14px;
+            margin-bottom: 16px;
         }
         .day-label {
-            font-size: 13px;
+            font-size: 22px;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 2px;
             color: #000;
-            margin-bottom: 5px;
-            padding-bottom: 3px;
+            margin-bottom: 6px;
+            padding-bottom: 4px;
             border-bottom: 1px solid #ccc;
         }
         .event {
-            padding: 3px 0;
-            font-size: 17px;
+            padding: 5px 0;
+            font-size: 28px;
         }
         .event-time {
             display: inline-block;
-            width: 52px;
+            width: 100px;
             font-weight: 600;
-            font-size: 15px;
+            font-size: 24px;
         }
         .event-allday {
             display: inline-block;
-            width: 52px;
+            width: 100px;
             font-weight: 400;
-            font-size: 13px;
+            font-size: 22px;
             color: #666;
         }
         .event-summary {
             font-weight: 400;
         }
         .no-events {
-            font-size: 15px;
+            font-size: 24px;
             color: #999;
             font-style: italic;
-            padding: 3px 0;
+            padding: 4px 0;
+        }
+
+        /* --- Landscape orientation: CSS rotation for true landscape on Kindle --- */
+        body.landscape {
+            transform: rotate(90deg);
+            transform-origin: top left;
+            position: absolute;
+            top: 0;
+            left: 758px;
+            width: 1024px;
+            height: 758px;
+            overflow: hidden;
+        }
+        body.landscape .header {
+            float: left;
+            width: 280px;
+            border-bottom: none;
+            border-right: 2px solid #000;
+            padding-bottom: 0;
+            padding-right: 20px;
+            margin-bottom: 0;
+            margin-right: 20px;
+            min-height: 700px;
+        }
+        body.landscape .weather {
+            float: none;
+            width: auto;
+            padding-right: 0;
+            border-right: none;
+            margin-bottom: 20px;
+        }
+        body.landscape .clock {
+            text-align: left;
+        }
+        body.landscape .time {
+            font-size: 72px;
+        }
+        body.landscape .day-group {
+            overflow: hidden;
+        }
+        body.landscape .day-label {
+            font-size: 18px;
+        }
+        body.landscape .event {
+            font-size: 24px;
+        }
+        body.landscape .event-time {
+            font-size: 20px;
         }
     </style>
 </head>
-<body>
+<body{{if .Landscape}} class="landscape"{{end}}>
     <div class="header">
         {{if .Weather}}
         <div class="weather">
